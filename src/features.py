@@ -31,6 +31,15 @@ FEATURE_NAMES = [
     "num_query_params", "host_entropy",
 ]
 
+# Features usadas pelo modelo, calculadas só sobre o domínio (sem esquema, "www." e caminho).
+# No PhiUSIIL toda URL legítima tem o formato "https://www.site.com", então https, caminho,
+# subdomínios e pontos separavam as classes sozinhos: o modelo aprendia o formato, não o golpe.
+# As demais features continuam sendo usadas em explain() para justificar o resultado.
+MODEL_FEATURES = [
+    "host_length", "num_hyphens", "num_digits", "digit_ratio", "has_ip",
+    "num_suspicious_words", "suspicious_tld", "is_shortener", "host_entropy",
+]
+
 
 def _normalize(url: str) -> str:
     url = url.strip()
@@ -88,6 +97,18 @@ def extract_features(url: str) -> dict:
         "num_query_params": len([p for p in parsed.query.split("&") if p]),
         "host_entropy": _entropy(host),
     }
+
+
+def domain_of(url: str) -> str:
+    """Domínio da URL em minúsculas, sem esquema, "www.", porta e caminho."""
+    host = (urlparse(_normalize(url)).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def model_features(url: str) -> dict:
+    """Features que o modelo usa, calculadas só sobre o domínio da URL."""
+    feats = extract_features(domain_of(url))
+    return {name: feats[name] for name in MODEL_FEATURES}
 
 
 def _safe_port(parsed) -> bool:

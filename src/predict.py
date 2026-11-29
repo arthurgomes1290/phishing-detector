@@ -10,7 +10,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from features import FEATURE_NAMES, explain, extract_features
+from features import MODEL_FEATURES, explain, extract_features, model_features
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "model.joblib"
 _model = None
@@ -26,14 +26,13 @@ def load_model():
 
 
 def classify(url: str) -> dict:
-    feats = extract_features(url)
-    X = pd.DataFrame([feats])[FEATURE_NAMES]
+    X = pd.DataFrame([model_features(url)])[MODEL_FEATURES]
     prob = float(load_model().predict_proba(X)[0][1])
     return {
         "url": url,
         "phishing": prob >= 0.5,
         "probabilidade_phishing": round(prob, 3),
-        "sinais_suspeitos": explain(feats),
+        "sinais_suspeitos": explain(extract_features(url)),
     }
 
 

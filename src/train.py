@@ -22,7 +22,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import ConfusionMatrixDisplay, classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 
-from features import FEATURE_NAMES, extract_features
+from features import MODEL_FEATURES, domain_of, model_features
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,7 +30,10 @@ ROOT = Path(__file__).resolve().parent.parent
 def load_dataset(path: str, url_col: str, label_col: str, phishing_value: int,
                  sample: int | None) -> pd.DataFrame:
     df = pd.read_csv(path, usecols=[url_col, label_col])
-    df = df.dropna().drop_duplicates(subset=url_col)
+    df = df.dropna()
+    # O modelo só enxerga o domínio, então mantemos um exemplo por domínio
+    # para não repetir a mesma linha no treino e no teste.
+    df = df.assign(domain=df[url_col].map(domain_of)).drop_duplicates(subset="domain")
     if sample and sample < len(df):
         df = df.sample(sample, random_state=42)
     df["is_phishing"] = (df[label_col] == phishing_value).astype(int)
@@ -49,9 +52,9 @@ def main():
     args = ap.parse_args()
 
     df = load_dataset(args.data, args.url_col, args.label_col, args.phishing_value, args.sample)
-    print(f"{len(df)} URLs carregadas | phishing: {df.is_phishing.mean():.1%}")
+    print(f"{len(df)} domínios únicos | phishing: {df.is_phishing.mean():.1%}")
 
-    X = pd.DataFrame([extract_features(u) for u in df.url])[FEATURE_NAMES]
+    X = pd.DataFrame([model_features(u) for u in df.url])[MODEL_FEATURES]
     y = df.is_phishing
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -81,7 +84,7 @@ def main():
     plt.close()
 
     # Importância das features
-    importances = pd.Series(model.feature_importances_, index=FEATURE_NAMES).sort_values()
+    importances = pd.Series(model.feature_importances_, index=MODEL_FEATURES).sort_values()
     importances.plot.barh(figsize=(7, 6), color="#3b82f6")
     plt.title("Importância das features")
     plt.tight_layout()
